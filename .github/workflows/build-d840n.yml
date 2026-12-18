@@ -34,6 +34,17 @@ jobs:
       - name: Configure for SK-D840N
         run: |
           printf 'CONFIG_TARGET_zte=y\nCONFIG_TARGET_zte_zx279133=y\nCONFIG_TARGET_zte_zx279133_DEVICE_skyworth_sk-d840n=y\n' > .config
+          cat >> .config <<'EOF'
+CONFIG_PACKAGE_kmod-l2tp=y
+CONFIG_PACKAGE_kmod-l2tp-eth=y
+CONFIG_PACKAGE_kmod-l2tp-ip=y
+CONFIG_PACKAGE_kmod-pppol2tp=y
+CONFIG_PACKAGE_kmod-pptp=y
+CONFIG_PACKAGE_ppp-mod-pppol2tp=y
+CONFIG_PACKAGE_ppp-mod-pptp=y
+CONFIG_PACKAGE_xl2tpd=y
+CONFIG_PACKAGE_luci-proto-ppp=y
+EOF
           cat .config
 
       - name: Init feeds
@@ -45,6 +56,11 @@ jobs:
         run: |
           make defconfig
           grep -E 'DEVICE_skyworth_sk-d840n|kmod-zte-npu-pon|zte-pon-tools|luci-app-zte-pon' .config | head -20
+          echo '--- L2TP/PPTP package selection ---'
+          grep -E 'CONFIG_PACKAGE_(kmod-l2tp|kmod-pppol2tp|kmod-pptp|ppp-mod-pppol2tp|ppp-mod-pptp|xl2tpd|luci-proto-ppp)' .config || true
+          for s in kmod-l2tp kmod-pppol2tp kmod-pptp; do
+            grep -q "CONFIG_PACKAGE_$s=y" .config || { echo "MISSING REQUIRED PACKAGE: $s"; exit 1; }
+          done
 
       - name: Download sources
         run: make download -j8
@@ -60,5 +76,13 @@ jobs:
         with:
           name: ZWRT-SK-D840N-firmware
           path: bin/targets/zte/zx279133/*
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: Upload all target packages (kmods included)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZWRT-SK-D840N-packages
+          path: bin/targets/zte/zx279133/packages/
           if-no-files-found: warn
           retention-days: 90
